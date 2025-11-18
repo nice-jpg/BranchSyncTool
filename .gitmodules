@@ -1,0 +1,6 @@
+[submodule "skeleton/snippets"]
+	path = skeleton/snippets
+	url = https://github.com/vscodeshift/snippets-extension-skeleton.git
+[submodule "skeleton/samples"]
+	path = skeleton/samples
+	url = git@github.com:microsoft/vscode-extension-samples.git
