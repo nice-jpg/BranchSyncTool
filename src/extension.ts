@@ -1,4 +1,7 @@
 import * as vscode from 'vscode';
+import settings from './configuration';
+import { ViewData, getViewContent } from './view';
+import Git from './git';
 
 export function activate(context: vscode.ExtensionContext) {
 
@@ -6,27 +9,33 @@ export function activate(context: vscode.ExtensionContext) {
 
 	context.subscriptions.push(
 		vscode.window.registerWebviewViewProvider(ColorsViewProvider.viewType, provider));
+}
 
-	context.subscriptions.push(
-		vscode.commands.registerCommand('calicoColors.addColor', () => {
-			provider.addColor();
-		}));
-
-	context.subscriptions.push(
-		vscode.commands.registerCommand('calicoColors.clearColors', () => {
-			provider.clearColors();
-		}));
+type GitRepoInfo = {
+	dev: {
+		repo: Git;
+		branch: string;
+		tag: string;
+	};
+	master: {
+		repo: Git;
+		branch: string;
+		tag: string;
+		remote: string[];
+	};
 }
 
 class ColorsViewProvider implements vscode.WebviewViewProvider {
 
 	public static readonly viewType = 'calicoColors.colorsView';
-
 	private _view?: vscode.WebviewView;
+	private _git?: GitRepoInfo;
 
 	constructor(
 		private readonly _extensionUri: vscode.Uri,
-	) { }
+	) {
+		this.InitRepoInfo();
+	}
 
 	public resolveWebviewView(
 		webviewView: vscode.WebviewView,
@@ -48,26 +57,59 @@ class ColorsViewProvider implements vscode.WebviewViewProvider {
 
 		webviewView.webview.onDidReceiveMessage(data => {
 			switch (data.type) {
-				case 'colorSelected':
-					{
-						vscode.window.activeTextEditor?.insertSnippet(new vscode.SnippetString(`#${data.value}`));
-						break;
-					}
+				case 'syncRepoInfo':
+				{
+					this.UpdateRepoInfoView();
+					break;
+				}
 			}
 		});
 	}
 
-	public addColor() {
-		if (this._view) {
-			this._view.show?.(true); // `show` is not implemented in 1.49 but is for 1.50 insiders
-			this._view.webview.postMessage({ type: 'addColor' });
+	public UpdateRepoInfoView() {
+		if (!this._view) {
+			return;
 		}
+		const repoInfo = this.getRepoInfo();
+		const data = {
+			devBranch: repoInfo.dev.branch,
+			devTag: repoInfo.dev.tag,
+			masterBranch: repoInfo.master.branch,
+			masterTag: repoInfo.master.tag,
+		}
+		this._view.webview.postMessage({ type: 'updateRepoInfo', data: data });
 	}
 
-	public clearColors() {
-		if (this._view) {
-			this._view.webview.postMessage({ type: 'clearColors' });
+	public InitRepoInfo() {
+		let info = this.getRepoInfo();
+		if (!info.master.remote.includes('localDev')) {
+			const master = info.master.repo;
+			master.AddRemote('localDev', master.Path());
+			info = this.getRepoInfo();
 		}
+		this._git = info;
+	}
+
+	public getRepoInfo() {
+		const dev_path = vscode.workspace.getConfiguration('branchSyncTool').get(settings.DEV_REPOSITORY_PATH);
+		const master_path = vscode.workspace.getConfiguration('branchSyncTool').get(settings.MASTER_REPOSITORY_PATH);
+
+		const dev = new Git(dev_path as string);
+		const master = new Git(master_path as string);
+	
+		return {
+			dev: {
+				repo: dev,
+				branch: dev.CurrentBranch(),
+				tag: dev.Logs(1)[0]?.hash.slice(0, 8) || '',
+			},
+			master: {
+				repo: master,
+				branch: master.CurrentBranch(),
+				tag: dev.Logs(1)[0]?.hash.slice(0, 8) || '',
+				remote: master.RemoteBranches()
+			}
+		};
 	}
 
 	private _getHtmlForWebview(webview: vscode.Webview) {
@@ -82,35 +124,20 @@ class ColorsViewProvider implements vscode.WebviewViewProvider {
 		// Use a nonce to only allow a specific script to be run.
 		const nonce = getNonce();
 
-		return `<!DOCTYPE html>
-			<html lang="en">
-			<head>
-				<meta charset="UTF-8">
-
-				<!--
-					Use a content security policy to only allow loading styles from our extension directory,
-					and only allow scripts that have a specific nonce.
-					(See the 'webview-sample' extension sample for img-src content security policy examples)
-				-->
-				<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
-
-				<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-				<link href="${styleResetUri}" rel="stylesheet">
-				<link href="${styleVSCodeUri}" rel="stylesheet">
-				<link href="${styleMainUri}" rel="stylesheet">
-
-				<title>Cat Colors</title>
-			</head>
-			<body>
-				<ul class="color-list">
-				</ul>
-
-				<button class="add-color-button">Add Color</button>
-
-				<script nonce="${nonce}" src="${scriptUri}"></script>
-			</body>
-			</html>`;
+		const viewData: ViewData = {
+			csp: {
+				cspSource: webview.cspSource,
+				nonce: nonce,
+			},
+			style: {
+				styleResetUri: styleResetUri.toString(),
+				styleVSCodeUri: styleVSCodeUri.toString(),
+				styleMainUri: styleMainUri.toString(),
+				scriptUri: scriptUri.toString()
+			},
+			data: {}
+		};
+		return getViewContent(viewData);
 	}
 }
 

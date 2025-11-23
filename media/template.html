@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src ${cspSource}; script-src 'nonce-${nonce}';">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <link href="${styleResetUri}" rel="stylesheet">
+    <link href="${styleVSCodeUri}" rel="stylesheet">
+    <link href="${styleMainUri}" rel="stylesheet">
+
+    <title>Sync Tool</title>
+</head>
+
+<body>
+    <div>
+        <span id="devBranch">${devBranch}</span>
+        : 
+        <span id="devTag">${devTag}</span>
+    </div>
+    <div>
+        <span id="masterBranch">${masterBranch}</span>
+        : 
+        <span id="masterTag">${masterTag}</span>
+    </div>
+
+    
+    <button id="sync" class="add-color-button">Sync</button>
+
+    <script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+
+</html>

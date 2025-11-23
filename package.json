@@ -22,9 +22,35 @@
 	"activationEvents": [],
 	"main": "./out/extension.js",
 	"contributes": {
+		"configuration": {
+			"title": "Setting Branch Sync Tool",
+			"properties": {
+				"branchSyncTool.sourceRepoPath": {
+					"type": "string",
+					"description": "The path to the source repository.",
+					"default": ""
+				},
+				"branchSyncTool.sourceBranch": {
+					"type": "string",
+					"description": "The source branch to sync from.",
+					"default": "dev"
+				},
+				"branchSyncTool.targetRepoPath": {
+					"type": "string",
+					"description": "The path to the target repository.",
+					"default": ""
+				},
+				"branchSyncTool.targetBranches": {
+					"type": "string",
+					"description": "The target branches to sync.",
+					"default": "master"
+				}
+			}
+		},
 		"views": {
 			"explorer": [
 				{
+					"icon": "media/icon.svg",
 					"type": "webview",
 					"id": "calicoColors.colorsView",
 					"name": "Calico Colors"
@@ -63,6 +89,7 @@
 	"devDependencies": {
 		"@eslint/js": "^9.13.0",
 		"@stylistic/eslint-plugin": "^2.9.0",
+		"@types/node": "^24.10.1",
 		"@types/vscode": "^1.100.0",
 		"eslint": "^9.13.0",
 		"typescript": "^5.9.2",
